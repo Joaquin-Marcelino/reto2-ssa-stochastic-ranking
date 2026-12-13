@@ -1,0 +1,1025 @@
+% Reto 2. Manejo de restricciones en optimización continua
+% Algoritmos Bioinspirados, ESCOM-IPN, diciembre de 2026.
+% Compilar con pdfLaTeX (Overleaf: Menu > Compiler > pdfLaTeX).
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{url}
+\usepackage{xcolor}
+
+\renewcommand{\algorithmicrequire}{\textbf{Entrada:}}
+\renewcommand{\algorithmicensure}{\textbf{Salida:}}
+\algrenewcommand\algorithmicfunction{\textbf{función}}
+\algrenewcommand\algorithmicend{\textbf{fin}}
+\algrenewcommand\algorithmicif{\textbf{si}}
+\algrenewcommand\algorithmicthen{\textbf{entonces}}
+\algrenewcommand\algorithmicelse{\textbf{si no}}
+\algrenewcommand\algorithmicfor{\textbf{para}}
+\algrenewcommand\algorithmicdo{\textbf{hacer}}
+\algrenewcommand\algorithmicwhile{\textbf{mientras}}
+\algrenewcommand\algorithmicreturn{\textbf{devolver}}
+
+\begin{document}
+
+\title{Manejo de restricciones con jerarquías estocásticas en el
+algoritmo de enjambre de salpas: aplicación al diseño de un
+resorte de compresión y de una viga soldada}
+
+\author{
+\IEEEauthorblockN{Joaquin Marcelino Medrano}
+\IEEEauthorblockA{Ingeniería en Inteligencia Artificial\\
+Escuela Superior de Cómputo, Instituto Politécnico Nacional\\
+Grupo 5BM2, Ciudad de México, México}
+\and
+\IEEEauthorblockN{Jaasiel Jared Ram\'irez Nieto}
+\IEEEauthorblockA{Ingeniería en Inteligencia Artificial\\
+Escuela Superior de Cómputo, Instituto Politécnico Nacional\\
+Grupo 5BM2, Ciudad de México, México}
+}
+
+\maketitle
+
+\begin{abstract}
+Los algoritmos bioinspirados de búsqueda global no
+incorporan, en su formulación original, un mecanismo para tratar
+restricciones. En este trabajo se integra el Algoritmo de Enjambre de
+Salpas (\emph{Salp Swarm Algorithm}, SSA) con la técnica de
+Jerarquías Estocásticas (\emph{Stochastic Ranking}, SR) de
+Runarsson y Yao, dando lugar al algoritmo SSA-SR. La población de
+salpas se ordena mediante comparaciones por pares en las que, con
+probabilidad $P_f$, se compara la función objetivo y, en caso
+contrario, la violación total de restricciones $\phi(x)$. La mejor
+solución según ese ordenamiento actúa como fuente de alimento $F$,
+el único atractor de la cadena de salpas. El método se evalúa en dos
+problemas clásicos de diseño en ingeniería con restricciones no
+lineales: el resorte de compresión (3 variables, 4 restricciones) y
+la viga soldada (4 variables, 7 restricciones). Para cada problema
+se realizaron 30 ejecuciones independientes con
+$P_f\in\{0.2,0.45,0.8\}$, población $N=50$ y $T=1000$ iteraciones,
+para un total de 180 ejecuciones. El valor $P_f=0.2$ fue el mejor en
+ambos problemas: en la viga soldada las 30 ejecuciones terminaron en
+una solución factible, con un costo promedio de $1.8917$, mientras
+que en el resorte 19 de 30 ejecuciones terminaron factibles, con un
+promedio de $0.013453$. Con $P_f=0.8$ ninguna ejecución terminó
+factible en ninguno de los dos problemas, aunque sus valores de la
+función objetivo fueron los más bajos, lo que evidencia una
+convergencia aparente hacia diseños físicamente inviables. Se
+concluye que, por depender SSA de un único atractor global, la
+presión hacia la factibilidad debe ser mayor que la que suele
+recomendarse para estrategias evolutivas, y que un valor conservador
+de $P_f$ es necesario para evitar que soluciones baratas pero
+ilegales capturen a toda la cadena.
+\end{abstract}
+
+\renewcommand{\abstractname}{Abstract}
+\begin{abstract}
+Bio-inspired global search algorithms do not
+include, in their original formulation, a mechanism to handle
+constraints. This work integrates the Salp Swarm Algorithm (SSA)
+with Runarsson and Yao's Stochastic Ranking (SR) technique,
+resulting in the SSA-SR algorithm. The salp population is sorted by
+pairwise comparisons in which, with probability $P_f$, the
+objective function is compared and, otherwise, the total constraint
+violation $\phi(x)$ is compared. The best solution under this
+ranking becomes the food source $F$, the single attractor of the
+salp chain. The method is evaluated on two classical constrained
+engineering design problems: the compression spring (3 variables, 4
+constraints) and the welded beam (4 variables, 7 constraints). For
+each problem, 30 independent runs were performed with
+$P_f\in\{0.2,0.45,0.8\}$, population size $N=50$ and $T=1000$
+iterations, for a total of 180 runs. The value $P_f=0.2$ performed
+best on both problems: on the welded beam all 30 runs ended in a
+feasible solution, with an average cost of $1.8917$, whereas on the
+spring 19 out of 30 runs ended feasible, with an average of
+$0.013453$. With $P_f=0.8$ no run ended feasible on either problem,
+even though its objective values were the lowest, revealing an
+apparent convergence towards physically unfeasible designs. Because
+SSA depends on a single global attractor, the pressure towards
+feasibility must be stronger than what is usually recommended for
+evolution strategies, and a conservative value of $P_f$ is required
+to prevent cheap but illegal solutions from capturing the whole
+chain.
+\end{abstract}
+
+\begin{IEEEkeywords}
+optimización con restricciones, algoritmo de enjambre de salpas,
+jerarquías estocásticas, stochastic ranking, diseño en ingeniería,
+resorte de compresión, viga soldada; constrained optimization, salp
+swarm algorithm, stochastic ranking, engineering design.
+\end{IEEEkeywords}
+
+\section{Introducción}
+
+En ingeniería, diseñar rara vez significa únicamente minimizar un
+costo o un peso. Un resorte puede ser muy ligero y, al mismo tiempo,
+romperse por esfuerzo cortante; una viga puede ser muy barata y
+pandease bajo la carga que debe soportar. Por ello, los problemas
+reales de diseño se formulan como problemas de optimización con
+restricciones: se busca el mejor valor de una función objetivo
+$f(x)$ entre las soluciones que satisfacen un conjunto de
+condiciones. En su forma general, el problema es
+\begin{equation}
+\begin{aligned}
+\min_{x}\quad & f(x)\\
+\text{sujeto a}\quad & g_i(x)\le 0,\qquad i=1,\dots,m,\\
+& h_j(x)=0,\qquad j=1,\dots,p,\\
+& lb_k\le x_k\le ub_k,\qquad k=1,\dots,D,
+\end{aligned}
+\label{eq:problema-general}
+\end{equation}
+donde $x$ es el vector de variables de decisión, $g_i$ son las
+restricciones de desigualdad, $h_j$ las de igualdad y $[lb,ub]$ la
+caja que delimita el espacio de búsqueda. Las restricciones dividen
+ese espacio en una región factible, donde todas se cumplen, y una
+región no factible. En los dos problemas estudiados en este trabajo
+no hay restricciones de igualdad, de modo que basta trabajar con
+desigualdades.
+
+Los algoritmos bioinspirados y evolutivos son atractivos para este
+tipo de problemas porque no requieren derivadas, toleran funciones
+no lineales y no convexas y exploran el espacio con una población de
+soluciones en lugar de un único punto. Sin embargo, en su versión
+original no saben qué hacer con una solución que viola las
+restricciones: la función objetivo por sí sola premia precisamente
+los diseños extremos que las restricciones intentan prohibir. De ahí
+la necesidad de una técnica de manejo de restricciones que guíe la
+búsqueda hacia la región factible sin renunciar a explorar su
+frontera, donde suele encontrarse el óptimo en problemas de diseño
+\cite{coello2002,mezura2011}.
+
+Las alternativas clásicas tienen inconvenientes conocidos. El método
+de pena de muerte descarta toda solución no factible, lo cual es
+ineficiente cuando la región factible es pequeña o difícil de
+localizar, porque se pierde la información de los puntos cercanos a
+la frontera. Las funciones de penalización suman a $f(x)$ un término
+proporcional a la violación, pero exigen elegir coeficientes de
+penalización adecuados, y esa elección depende de la escala de cada
+problema y de la etapa de la búsqueda \cite{coello2002}. Frente a
+ellas, las Jerarquías Estocásticas (\emph{Stochastic Ranking}, SR)
+propuestas por Runarsson y Yao \cite{runarsson2000} ordenan la
+población comparando pares de individuos: con probabilidad $P_f$ la
+comparación se decide por la función objetivo y con probabilidad
+$1-P_f$ por la violación de restricciones. El parámetro $P_f$
+controla así, de manera directa, el equilibrio entre optimizar y
+buscar factibilidad, sin coeficientes de penalización que calibrar.
+
+El algoritmo de búsqueda empleado es el Algoritmo de Enjambre de
+Salpas (\emph{Salp Swarm Algorithm}, SSA) de Mirjalili y
+colaboradores \cite{mirjalili2017}, inspirado en el comportamiento de
+las salpas al desplazarse en cadena en el océano. En SSA una salpa
+líder se mueve alrededor de una fuente de alimento $F$, que
+representa la mejor solución encontrada, y las demás salpas
+seguidoras se desplazan promediando su posición con la de la salpa
+que las precede en la cadena. Esta estructura es sencilla y ha
+mostrado buen desempeño en problemas de diseño en ingeniería, pero
+tiene una consecuencia importante para el manejo de restricciones:
+toda la población es atraída hacia un único punto $F$. Si ese punto
+es no factible, la cadena completa es arrastrada fuera de la región
+válida.
+
+El objetivo de este trabajo es implementar SSA con manejo de
+restricciones mediante SR (SSA-SR), aplicarlo al diseño de un
+resorte de compresión y de una viga soldada, y estudiar
+experimentalmente el efecto del parámetro $P_f$ con los valores
+$\{0.2,0.45,0.8\}$. En particular se busca responder tres preguntas:
+cómo se comportan las curvas de convergencia de cada problema para
+cada valor de $P_f$, qué valor de $P_f$ funciona mejor en cada
+problema y qué tan grande es la región factible frente a la no
+factible a lo largo de la evolución.
+
+El resto del artículo se organiza como sigue. La Sección II revisa
+los trabajos relacionados en manejo de restricciones y el algoritmo
+SSA. La Sección III describe la propuesta de solución: la
+formulación de ambos problemas, la integración de SR en SSA, el
+pseudocódigo y los detalles de implementación. La Sección IV
+presenta el diseño experimental y los resultados. La Sección V
+discute los resultados y responde las preguntas planteadas. Las
+Secciones VI y VII presentan las conclusiones y el trabajo futuro.
+
+\section{Trabajos relacionados}
+
+\subsection{Manejo de restricciones en algoritmos evolutivos}
+
+Coello Coello \cite{coello2002} presenta una revisión amplia de las
+técnicas de manejo de restricciones usadas con algoritmos
+evolutivos. Las clasifica, entre otras, en funciones de
+penalización, representaciones y operadores especiales que preservan
+la factibilidad, algoritmos de reparación, separación de objetivos y
+restricciones, y métodos híbridos. Una de sus conclusiones centrales
+es que las funciones de penalización, pese a ser las más usadas,
+trasladan la dificultad al ajuste de sus coeficientes: un coeficiente
+demasiado pequeño permite que el óptimo aparente quede fuera de la
+región factible, y uno demasiado grande convierte el problema en una
+búsqueda de factibilidad que apenas optimiza. La pena de muerte se
+ubica en el extremo de esta familia y resulta especialmente débil
+cuando la región factible ocupa una fracción pequeña del espacio,
+situación que, como se verá, ocurre en el problema del resorte.
+
+Mezura-Montes y Coello Coello \cite{mezura2011} actualizan esa
+revisión para algoritmos inspirados en la naturaleza en general,
+incluidos los de enjambre. Subrayan que estos algoritmos, en su
+versión original, carecen de un mecanismo para tratar restricciones,
+por lo que la técnica de manejo debe diseñarse como parte del
+algoritmo y no como un añadido menor. También señalan que el
+equilibrio entre exploración de la región no factible y presión
+hacia la factibilidad es el aspecto decisivo: permitir individuos
+ilegales cerca de la frontera ayuda a localizar el óptimo, que en
+diseño en ingeniería suele estar sobre restricciones activas, pero
+permitirlos sin control hace que la búsqueda abandone la región
+válida.
+
+\subsection{Reglas de factibilidad y jerarquías estocásticas}
+
+Deb \cite{deb2000} propuso un método de comparación por pares sin
+parámetros de penalización, conocido como reglas de factibilidad:
+entre dos soluciones factibles gana la de menor $f(x)$; entre una
+factible y una no factible gana siempre la factible; y entre dos no
+factibles gana la de menor violación. El método es simple y eficaz,
+pero su preferencia absoluta por la factibilidad puede hacer que la
+población se concentre en la primera región válida que encuentra y
+pierda diversidad para seguir mejorando.
+
+Runarsson y Yao \cite{runarsson2000} relajan esa preferencia
+absoluta introduciendo aleatoriedad en la comparación. En SR, dado
+un par de individuos, si ambos son factibles o si un número
+aleatorio $U\in[0,1]$ es menor que el parámetro $P_f$, el par se
+ordena por la función objetivo; en caso contrario se ordena por la
+violación total de restricciones $\phi(x)$. El ordenamiento completo
+de la población se obtiene con un ordenamiento burbuja que repite
+estas comparaciones por pares. Con $P_f=0$ el criterio es casi
+siempre la violación, de forma parecida a las reglas de Deb; con
+$P_f=1$ las restricciones prácticamente se ignoran. Los autores
+reportan que valores intermedios, alrededor de $0.45$, ofrecen un
+buen equilibrio en estrategias evolutivas. Una pregunta central de
+este trabajo es si ese mismo valor funciona en SSA, cuya dinámica de
+búsqueda es distinta: en una estrategia evolutiva la selección actúa
+sobre toda la población, mientras que en SSA el resultado del
+ordenamiento se resume en un único atractor $F$.
+
+\subsection{Algoritmo de enjambre de salpas}
+
+Mirjalili y colaboradores \cite{mirjalili2017} propusieron SSA
+modelando las cadenas de salpas que se forman en el océano. La
+población se divide en una salpa líder, que se desplaza alrededor de
+la fuente de alimento $F$, y salpas seguidoras, cuya posición se
+actualiza como el promedio entre su posición actual y la de la salpa
+anterior en la cadena. Un coeficiente $c_1$ que decrece con las
+iteraciones controla el paso de la líder y, con ello, el balance
+entre exploración y explotación. Los autores lo evaluaron en
+funciones de referencia y en problemas de diseño en ingeniería,
+entre ellos precisamente el resorte de compresión y la viga soldada,
+con resultados competitivos frente a otros algoritmos de enjambre.
+No obstante, en ese trabajo el tratamiento de restricciones se
+reduce a conservar la mejor solución según un criterio de
+factibilidad, sin estudiar cómo interactúa la dinámica de la cadena
+con una técnica probabilística como SR.
+
+La Tabla~\ref{tab:relacionados} resume la comparación entre las
+técnicas revisadas y ubica la propuesta de este trabajo: conservar
+la dinámica de SSA, pero decidir quién es la fuente de alimento $F$
+mediante el ordenamiento estocástico completo de la población,
+incluyendo a la propia $F$ entre los candidatos.
+
+\begin{table}[t]
+\caption{Comparación de técnicas de manejo de restricciones y de la propuesta SSA-SR.}
+\label{tab:relacionados}
+\centering
+\footnotesize
+\begin{tabular}{@{}p{0.24\columnwidth}p{0.34\columnwidth}p{0.34\columnwidth}@{}}
+\toprule
+\textbf{Técnica} & \textbf{Idea central} & \textbf{Limitación principal}\\
+\midrule
+Pena de muerte & Descartar toda solución no factible. & Pierde información cerca de la frontera; débil si la región factible es pequeña.\\
+Penalización & Minimizar $f(x)+\sum_i\lambda_i P_i(x)$. & Hay que calibrar los $\lambda_i$ según la escala del problema.\\
+Reglas de Deb \cite{deb2000} & La factibilidad siempre gana en la comparación por pares. & Puede perder diversidad al concentrarse en la primera región válida.\\
+SR \cite{runarsson2000} & Comparar por $f$ con probabilidad $P_f$ y por $\phi$ en caso contrario. & El $P_f$ adecuado depende de la dinámica del algoritmo de búsqueda.\\
+SSA-SR (propuesta) & SSA donde $F$ se elige ordenando $\{F\}\cup X$ con SR. & Un solo atractor: si $F$ se vuelve ilegal, arrastra a la cadena.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Propuesta de solución}
+
+\subsection{Violación total de restricciones}
+
+Para cada solución $x$ se calculan por separado su costo $f(x)$ y su
+violación total de restricciones
+\begin{equation}
+\phi(x)=\sum_{i=1}^{m}\bigl[\max\{0,g_i(x)\}\bigr]^2 .
+\label{eq:phi}
+\end{equation}
+Una solución es factible si y solo si $\phi(x)=0$. Elevar al
+cuadrado las violaciones positivas hace que las restricciones muy
+violadas pesen más que las apenas violadas. Es importante notar que
+$\phi(x)$ suma cantidades que, en la viga soldada, tienen unidades
+físicas distintas (esfuerzo cortante, esfuerzo de flexión, carga de
+pandeo, deflexión), por lo que su magnitud absoluta está dominada
+por las restricciones de mayor escala. SR no necesita convertir
+$\phi(x)$ a las unidades de $f(x)$, porque nunca los suma: solo los
+compara por separado. Aun así, dentro de $\phi(x)$ la diferencia de
+escalas entre restricciones sigue presente, punto que se retoma en
+la discusión.
+
+\subsection{Problema 1: diseño de un resorte de compresión}
+
+El objetivo es minimizar el peso de un resorte de compresión sujeto
+a restricciones de deflexión, esfuerzo cortante, frecuencia de
+sobretensión y diámetro exterior. Las variables de diseño son el
+diámetro del alambre $t_1$, el diámetro medio de la espira $t_2$ y el
+número de espiras activas $t_3$, con
+$0.05\le t_1\le 2.0$, $0.25\le t_2\le 1.30$ y $2.0\le t_3\le 15.0$.
+La función objetivo y las restricciones son
+\begin{equation}
+\min f(\vec t)=(t_3+2)\,t_2\,t_1^{2}
+\label{eq:resorte-f}
+\end{equation}
+sujeto a
+\begin{align}
+g_1(\vec t)&=1-\frac{t_2^{3}t_3}{71785\,t_1^{4}}\le 0,
+\label{eq:resorte-g1}\\
+g_2(\vec t)&=\frac{4t_2^{2}-t_1t_2}{12566\,(t_2t_1^{3}-t_1^{4})}
++\frac{1}{5108\,t_1^{2}}-1\le 0,
+\label{eq:resorte-g2}\\
+g_3(\vec t)&=1-\frac{140.45\,t_1}{t_2^{2}t_3}\le 0,
+\label{eq:resorte-g3}\\
+g_4(\vec t)&=\frac{t_1+t_2}{1.5}-1\le 0.
+\label{eq:resorte-g4}
+\end{align}
+El óptimo de referencia reportado en la literatura es
+$f^{*}\approx 0.012665$, alcanzado aproximadamente en
+$\vec t^{*}=(0.0517,\,0.3567,\,11.289)$, con las restricciones
+$g_1$ y $g_2$ activas. Es un problema conocido por su región
+factible estrecha: gran parte de la caja de búsqueda corresponde a
+resortes que no cumplen el esfuerzo o la deflexión requeridos.
+
+\subsection{Problema 2: diseño de una viga soldada}
+
+Una viga de acero 1010 se suelda a un elemento rígido y debe
+soportar una carga $P=6000$ lb aplicada en su extremo, a una
+distancia $L=14$ in. Se minimiza el costo de fabricación eligiendo
+la altura de la soldadura $x_1$, la longitud de la soldadura $x_2$,
+el espesor de la viga $x_3$ y su anchura $x_4$, con
+$0.1\le x_1\le 2$, $0.1\le x_2\le 10$, $0.1\le x_3\le 10$ y
+$0.1\le x_4\le 2$. La función objetivo es
+\begin{equation}
+\min f(\vec x)=1.10471\,x_1^{2}x_2+0.04811\,x_3x_4\,(14.0+x_2),
+\label{eq:viga-f}
+\end{equation}
+sujeta a las restricciones de esfuerzo cortante $\tau$, esfuerzo de
+flexión $\sigma$, geometría, costo, deflexión $\delta$ y carga de
+pandeo $P_c$:
+\begin{align}
+g_1(\vec x)&=\tau(\vec x)-\tau_{\max}\le 0,\notag\\
+g_2(\vec x)&=\sigma(\vec x)-\sigma_{\max}\le 0,\notag\\
+g_3(\vec x)&=x_1-x_4\le 0,\notag\\
+g_4(\vec x)&=0.10471x_1^{2}+0.04811x_3x_4(14.0+x_2)-5.0\le 0,\notag\\
+g_5(\vec x)&=0.125-x_1\le 0,\notag\\
+g_6(\vec x)&=\delta(\vec x)-\delta_{\max}\le 0,\notag\\
+g_7(\vec x)&=P-P_c(\vec x)\le 0.
+\label{eq:viga-g}
+\end{align}
+Las cantidades físicas auxiliares se calculan como
+\begin{align}
+\tau'&=\frac{P}{\sqrt{2}\,x_1x_2}, &
+M&=P\left(L+\frac{x_2}{2}\right), \notag\\
+R&=\sqrt{\frac{x_2^{2}}{4}+\left(\frac{x_1+x_3}{2}\right)^{2}}, \notag\\
+A&=\frac{x_2^{2}}{12}+\left(\frac{x_1+x_3}{2}\right)^{2}, \notag\\
+J&=2\sqrt{2}\,x_1x_2\,A, \notag\\
+\tau''&=\frac{MR}{J}, \notag\\
+\tau&=\sqrt{(\tau')^{2}+2\tau'\tau''\frac{x_2}{2R}+(\tau'')^{2}},
+\label{eq:viga-tau}\\
+\sigma&=\frac{6PL}{x_4x_3^{2}}, &
+\delta&=\frac{4PL^{3}}{Ex_3^{3}x_4}, \notag\\
+P_c&=\frac{4.013E\sqrt{x_3^{2}x_4^{6}/36}}{L^{2}} \notag\\
+&\quad\times\left(1-\frac{x_3}{2L}\sqrt{\frac{E}{4G}}\right).
+\label{eq:viga-aux}
+\end{align}
+con $E=30\times10^{6}$ psi, $G=12\times10^{6}$ psi,
+$\tau_{\max}=13600$ psi, $\sigma_{\max}=30000$ psi y
+$\delta_{\max}=0.25$ in. El óptimo de referencia es
+$f^{*}\approx 1.72485$, alcanzado aproximadamente en
+$\vec x^{*}=(0.2057,\,3.4705,\,9.0366,\,0.2057)$. A diferencia del
+resorte, en la viga las restricciones están expresadas en unidades
+físicas de magnitudes muy distintas, por lo que $\phi(x)$ puede
+alcanzar valores enormes en puntos ilegales.
+
+\subsection{Algoritmo de enjambre de salpas}
+
+Sea $X=\{x_1,\dots,x_N\}$ la población de salpas y $F$ la fuente de
+alimento. En la iteración $l$ de un máximo de $T$, el coeficiente
+\begin{equation}
+c_1=2\exp\left[-\left(\frac{4l}{T}\right)^{2}\right]
+\label{eq:c1}
+\end{equation}
+decrece de valores cercanos a 2 hasta prácticamente 0, de modo que
+al principio la líder explora lejos de $F$ y al final explota su
+vecindad. La posición de la salpa líder se actualiza por dimensión
+$j$ como
+\begin{equation}
+x_{1,j}=
+\begin{cases}
+F_j+c_1\bigl((ub_j-lb_j)c_{2,j}+lb_j\bigr), & c_{3,j}\ge 0.5,\\
+F_j-c_1\bigl((ub_j-lb_j)c_{2,j}+lb_j\bigr), & c_{3,j}<0.5,
+\end{cases}
+\label{eq:lider}
+\end{equation}
+donde $c_2$ y $c_3$ son vectores aleatorios uniformes en $[0,1]^D$.
+Las salpas seguidoras se desplazan según
+\begin{equation}
+x_i\leftarrow \frac{1}{2}\bigl(x_i+x_{i-1}\bigr),\qquad i=2,\dots,N,
+\label{eq:seguidoras}
+\end{equation}
+es decir, cada seguidora se mueve al punto medio entre su posición y
+la de la salpa que la precede en la cadena. En la implementación
+esta actualización es sincrónica: todas las seguidoras usan las
+posiciones de la iteración anterior, lo que permite vectorizarla con
+NumPy. Después del movimiento, todas las posiciones se recortan a la
+caja $[lb,ub]$.
+
+\subsection{Integración de jerarquías estocásticas en SSA}
+
+La integración propuesta consiste en que la fuente de alimento $F$
+no se elija por el menor $f(x)$ ni por la menor $\phi(x)$, sino por
+el ordenamiento estocástico de los candidatos. Al inicio, la
+población aleatoria se evalúa y se ordena con SR; la primera salpa
+del ordenamiento se convierte en $F$. En cada iteración, después de
+mover y reevaluar la población, se construye el conjunto de
+candidatos $C=\{F\}\cup X$, de tamaño $N+1$, y se ordena completo
+con SR. El ganador del ordenamiento se convierte en la nueva fuente
+de alimento. Incluir a la $F$ anterior entre los candidatos le da la
+oportunidad de conservarse, pero no la garantiza: como las
+comparaciones son probabilísticas, una solución no factible y barata
+puede desplazar a una $F$ factible si $P_f$ es alto. En consecuencia,
+el valor $f(F)$ no es monótono entre generaciones; puede empeorar de
+forma transitoria, fenómeno que se observa en las gráficas de
+convergencia como picos hacia arriba.
+
+El Algoritmo~\ref{alg:sr} muestra el ordenamiento estocástico y el
+Algoritmo~\ref{alg:ssa-sr} el algoritmo completo SSA-SR. El
+ordenamiento burbuja repite pasadas sobre la población hasta que una
+pasada completa no produce intercambios, con un máximo de $N$
+pasadas; en el peor caso su costo es $O(N^2)$ comparaciones por
+iteración.
+
+\begin{algorithm}[t]
+\caption{Ordenamiento con Jerarquías Estocásticas}
+\label{alg:sr}
+\begin{algorithmic}[1]
+\Require Valores $f$, violaciones $\phi$, probabilidad $P_f$, generador aleatorio.
+\Ensure Índices de la población ordenados de mejor a peor.
+\State índices $\gets [0,1,\dots,N-1]$
+\For{pasada $=1$ hasta $N$}
+  \State huboIntercambio $\gets$ falso
+  \For{$j=0$ hasta $N-2$}
+    \State $a\gets$ índices$[j]$;\quad $b\gets$ índices$[j+1]$
+    \State $u\sim\mathcal{U}(0,1)$
+    \If{($\phi_a=0$ y $\phi_b=0$) o $u<P_f$}
+      \If{$f_a>f_b$} intercambiar $a$ y $b$; huboIntercambio $\gets$ verdadero \EndIf
+    \Else
+      \If{$\phi_a>\phi_b$} intercambiar $a$ y $b$; huboIntercambio $\gets$ verdadero \EndIf
+    \EndIf
+  \EndFor
+  \If{no huboIntercambio} \textbf{salir del ciclo} \EndIf
+\EndFor
+\State \Return índices
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[t]
+\caption{Algoritmo de Enjambre de Salpas con Jerarquías Estocásticas (SSA-SR)}
+\label{alg:ssa-sr}
+\begin{algorithmic}[1]
+\Require Función objetivo $f(x)$, violación $\phi(x)$, límites $[lb,ub]$, población $N$, iteraciones $T$, probabilidad $P_f$, semilla.
+\Ensure Mejor solución encontrada $F$, con su costo $F_f$ y violación $F_\phi$.
+\State Inicializar $X=\{x_1,\dots,x_N\}$ uniformemente en $[lb,ub]$
+\State Evaluar $f(x_i)$ y $\phi(x_i)$ para toda la población
+\State Ordenar $X$ con el Algoritmo~\ref{alg:sr} y fijar $F$ como la primera salpa
+\For{$l=1$ hasta $T$}
+  \State $c_1\gets 2\exp\left[-(4l/T)^2\right]$
+  \State Generar $c_2,c_3\sim\mathcal{U}(0,1)^D$
+  \State Actualizar la líder $x_1$ alrededor de $F$ según \eqref{eq:lider}
+  \State Actualizar las seguidoras según \eqref{eq:seguidoras} (sincrónico)
+  \State Recortar $X$ a los límites $[lb,ub]$
+  \State Reevaluar $f(x_i)$ y $\phi(x_i)$ para toda la población
+  \State Construir candidatos $C\gets\{F\}\cup X$ (tamaño $N+1$)
+  \State Ordenar $C$ con el Algoritmo~\ref{alg:sr}
+  \State Actualizar $F$ con el ganador del ordenamiento
+  \State Registrar $f(F)$, si $F$ es factible y el \% de factibles de $X$
+\EndFor
+\State \Return $F$, $F_f$, $F_\phi$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Implementación}
+
+La implementación se realizó en Python con NumPy para el cálculo
+numérico y Matplotlib para las gráficas. El código se organiza en
+cuatro módulos, descritos en la Tabla~\ref{tab:modulos}. Cada
+función incluye comentarios que describen su propósito, sus entradas
+y sus salidas. El generador de números aleatorios es
+\texttt{numpy.random.default\_rng} alimentado con una semilla
+explícita, de modo que cada ejecución es reproducible: la misma
+semilla produce exactamente la misma corrida.
+
+Además del código de experimentación se desarrolló una interfaz
+gráfica con Tkinter que permite elegir el problema, el valor de
+$P_f$, el tamaño de población, el número de iteraciones y la
+semilla, ejecutar la optimización y observar en la misma ventana el
+vector de diseño encontrado, su costo, su violación, el porcentaje
+de individuos factibles y las gráficas de convergencia y de
+factibilidad de esa corrida. Esta interfaz es la que se muestra en
+el video de presentación del proyecto.
+
+En cuanto a costo computacional, cada ejecución realiza
+$N+NT$ evaluaciones de $f$ y $\phi$ (la población inicial más una
+reevaluación completa por iteración), es decir $50\,050$
+evaluaciones con los parámetros usados, y un ordenamiento burbuja
+por iteración con costo $O(N^2)$ en el peor caso. El ordenamiento,
+implementado con ciclos en Python, domina el tiempo de ejecución;
+aun así, el total de 180 ejecuciones del estudio experimental es
+manejable en una computadora personal.
+
+\begin{table}[t]
+\caption{Módulos de la implementación.}
+\label{tab:modulos}
+\centering
+\footnotesize
+\begin{tabular}{@{}p{0.30\columnwidth}p{0.62\columnwidth}@{}}
+\toprule
+\textbf{Módulo} & \textbf{Responsabilidad}\\
+\midrule
+\texttt{problemas.py} & Funciones objetivo, restricciones, $\phi(x)$ y límites del resorte y de la viga.\\
+\texttt{ssa\_sr.py} & Ordenamiento estocástico y algoritmo SSA-SR completo.\\
+\texttt{experimentos.py} & 30 corridas por caso, estadísticas, corrida mediana y gráficas.\\
+\texttt{interfaz.py} & Interfaz gráfica Tkinter para ejecutar y visualizar una corrida.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Pruebas y resultados}
+
+\subsection{Diseño experimental}
+
+Se fijó un tamaño de población $N=50$ y un máximo de $T=1000$
+iteraciones tras pruebas preliminares con configuraciones menores
+($N=30$, $T=500$). En problemas con regiones factibles muy
+restringidas, como el resorte, una población más amplia aumenta la
+probabilidad de muestrear soluciones válidas que actúen como ancla
+dentro del ordenamiento estocástico, mientras que extender el
+horizonte a 1000 iteraciones hace más lento el decaimiento de $c_1$
+y permite que el enjambre consolide la región factible antes de
+pasar a la fase de explotación. Este ajuste mantiene manejable el
+costo del ordenamiento burbuja, $O(N^2T)$ comparaciones por
+ejecución en el peor caso, al correr el total de 180 experimentos
+independientes.
+
+La Tabla~\ref{tab:parametros} resume la configuración. Para cada
+combinación de problema y valor de $P_f$ se realizaron 30
+ejecuciones independientes con semillas $0,1,\dots,29$. De cada
+ejecución se tomó la fuente de alimento final $F$ y se calcularon el
+promedio y la desviación estándar de $f(F)$, el número promedio de
+individuos factibles en la última generación y en cuántas de las 30
+ejecuciones la $F$ final fue factible. Es importante interpretar el
+promedio de $f(F)$ junto con ese último dato: si muchas ejecuciones
+terminan no factibles, su promedio puede ser artificialmente bajo,
+incluso por debajo del óptimo de referencia, porque corresponde a
+diseños que no cumplen las restricciones.
+
+Para las gráficas se seleccionó, en cada caso, la corrida mediana:
+las 30 corridas se ordenaron por el criterio $(\phi(F),f(F))$,
+priorizando primero la menor violación y después el menor costo, y
+se tomó la corrida en la posición 16 de ese orden. Sobre esa corrida
+se graficaron la convergencia, es decir $f(F)$ por generación con un
+marcador $\times$ en las generaciones en que $F$ fue no factible, y
+el porcentaje de individuos factibles de la población por
+generación.
+
+\begin{table}[t]
+\caption{Configuración experimental.}
+\label{tab:parametros}
+\centering
+\footnotesize
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Parámetro} & \textbf{Valor}\\
+\midrule
+Problemas & Resorte (3D, 4 restr.), viga soldada (4D, 7 restr.)\\
+Probabilidad $P_f$ & $0.2$, $0.45$, $0.8$\\
+Población $N$ & 50 salpas\\
+Iteraciones $T$ & 1000\\
+Ejecuciones por caso & 30 (semillas 0 a 29)\\
+Total de ejecuciones & $2\times3\times30=180$\\
+Evaluaciones por ejecución & $50+50(1000)=50\,050$\\
+Evaluaciones totales & $9\,009\,000$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Resultados estadísticos}
+
+La Tabla~\ref{tab:resultados} presenta los resultados de las 30
+ejecuciones por caso. El patrón es consistente en ambos problemas:
+$P_f=0.2$ es el único valor que termina factible en la mayoría de
+las ejecuciones, y $P_f=0.8$ no termina factible en ninguna.
+
+En la viga soldada, con $P_f=0.2$ las 30 ejecuciones terminaron en
+una solución factible, con costo promedio $1.8917$ y desviación
+estándar $0.1384$; el promedio está $9.7\%$ por encima del óptimo de
+referencia $1.72485$. Con $P_f=0.45$ solo 17 de 30 ejecuciones
+terminaron factibles y el promedio, ya contaminado por las
+ejecuciones ilegales, fue $2.1160$. Con $P_f=0.8$ el promedio bajó a
+$0.0169$, un valor imposible para una viga real, porque las 30
+ejecuciones terminaron fuera de la región factible: el algoritmo
+minimizó las dimensiones hasta diseños que no soportan la carga.
+
+En el resorte, con $P_f=0.2$ terminaron factibles 19 de 30
+ejecuciones, con promedio $0.013453$, $6.2\%$ por encima del óptimo
+de referencia $0.012665$. Con $P_f=0.45$ solo 3 de 30 ejecuciones
+terminaron factibles y el promedio $0.011866$ quedó por debajo del
+óptimo teórico, señal inequívoca de que la mayoría de las corridas
+terminaron en la región ilegal. Con $P_f=0.8$ el promedio fue
+$0.002818$ con 0 ejecuciones factibles: el resorte ``óptimo''
+resultante no cumple las restricciones de esfuerzo y deflexión.
+
+El número promedio de individuos factibles en la última generación
+confirma la misma lectura. Con $P_f=0.2$ la población final contiene
+en promedio 14.83 individuos factibles de 50 en el resorte
+($29.7\%$) y 21.50 de 50 en la viga ($43.0\%$). Con $P_f=0.45$ esos
+promedios caen a 3.03 en el resorte y se mantienen en 20.00 en la
+viga, aunque en la viga eso no basta para que $F$ sea factible en
+todas las corridas. Con $P_f=0.8$ el promedio es 0.00 en ambos
+problemas: al final de la evolución ya no queda ningún individuo
+válido en la población.
+
+\begin{table*}[t]
+\caption{Resultados estadísticos de 30 ejecuciones independientes de SSA-SR ($N=50$, $T=1000$) y porcentajes promedio de factibilidad en la corrida mediana.}
+\label{tab:resultados}
+\centering
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Problema} & \textbf{$P_f$} & \textbf{Óptimo (prom.)} & \textbf{Desv. est.} & \textbf{\# Factibles (prom.)} & \textbf{Corridas $F$ factible} & \textbf{Mediana (\% Fact. / \% Infact.)}\\
+\midrule
+Resorte & 0.20 & 0.013453 & 0.002456 & 14.83 & 19 / 30 & 25.8\% / 74.2\%\\
+Resorte & 0.45 & 0.011866$^*$ & 0.006238 & 3.03 & 3 / 30 & 0.0\% / 100.0\%\\
+Resorte & 0.80 & 0.002818$^*$ & 0.000894 & 0.00 & 0 / 30 & 0.0\% / 100.0\%\\
+\midrule
+Viga & 0.20 & 1.891725 & 0.138386 & 21.50 & 30 / 30 & 43.7\% / 56.3\%\\
+Viga & 0.45 & 2.116022 & 0.308919 & 20.00 & 17 / 30 & 42.6\% / 57.4\%\\
+Viga & 0.80 & 0.016875$^*$ & 0.019619 & 0.00 & 0 / 30 & 1.4\% / 98.6\%\\
+\bottomrule
+\end{tabular}
+\vspace{0.15cm}
+\begin{flushleft}
+\footnotesize{$^*$Promedios sesgados a la baja por el predominio de ejecuciones terminadas en la región no factible ($\phi(x)>0$); no son comparables con un óptimo factible. Óptimos de referencia en la literatura: $f^*\approx0.012665$ (resorte) y $f^*\approx1.72485$ (viga). La última columna es el promedio, sobre las 1000 generaciones de la corrida mediana, del porcentaje de individuos factibles e infactibles de la población.}
+\end{flushleft}
+\end{table*}
+
+\subsection{Gráficas de convergencia}
+
+Las Figuras~\ref{fig:conv-resorte} y~\ref{fig:conv-viga} muestran
+$f(F)$ por generación en la corrida mediana de cada caso. En ambas
+se observan tres comportamientos bien diferenciados.
+
+Primero, la curva roja de $P_f=0.8$ corre sistemáticamente por
+debajo de las demás, pero está cubierta de marcadores de
+infactibilidad: es la ilusión de convergencia ya descrita. El
+algoritmo no está encontrando mejores diseños, está abandonando las
+restricciones. Segundo, las curvas presentan picos hacia arriba,
+especialmente en las primeras 400 generaciones. Esto ocurre porque
+$F$ no es un archivo elitista: en cada iteración $F$ compite contra
+la población en un ordenamiento probabilístico y puede ser
+reemplazada por una solución de mayor costo pero menor violación, o
+viceversa. Lejos de ser un error de graficación, esos picos son la
+huella visible del mecanismo estocástico. Tercero, a partir de
+aproximadamente la generación 450 las curvas se estabilizan, en
+correspondencia con el decaimiento de $c_1$: la líder se mueve cada
+vez menos alrededor de $F$ y la cadena se contrae.
+
+En el resorte, la curva azul de $P_f=0.2$ termina alrededor de
+$0.016$ en la corrida mediana, por encima de las curvas naranja y
+roja, pero es la única cuyo tramo final no lleva marcadores de
+infactibilidad. En la viga, la curva azul desciende de forma
+escalonada desde cerca de $3.8$ hasta aproximadamente $1.85$,
+manteniéndose factible en el tramo final, mientras la curva naranja
+de $P_f=0.45$ se estabiliza cerca de $2.5$ y todavía muestra
+marcadores de infactibilidad al final de la corrida mediana.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{figuras/convergencia_Resorte.png}
+\caption{Convergencia en la corrida mediana del resorte de compresión. El marcador $\times$ indica generaciones en las que la fuente de alimento $F$ fue no factible. La curva de $P_f=0.8$ es la más baja porque minimiza fuera de la región válida.}
+\label{fig:conv-resorte}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{figuras/convergencia_Viga.png}
+\caption{Convergencia en la corrida mediana de la viga soldada. Con $P_f=0.2$ la curva desciende de forma escalonada y termina factible; con $P_f=0.8$ colapsa a valores cercanos a cero, físicamente inviables.}
+\label{fig:conv-viga}
+\end{figure*}
+
+\subsection{Porcentaje de individuos factibles}
+
+Las Figuras~\ref{fig:fact-resorte} y~\ref{fig:fact-viga} muestran
+qué fracción de la población es factible en cada generación de la
+corrida mediana. El contraste entre problemas es claro.
+
+En el resorte, con $P_f=0.45$ y $P_f=0.8$ el porcentaje de factibles
+permanece prácticamente en $0\%$ durante toda la evolución: la
+población nunca llega a poblar la región válida. Solo con $P_f=0.2$
+la factibilidad despega, y lo hace tarde: se mantiene cerca de cero
+hasta alrededor de la generación 450, crece hasta valores cercanos
+al $100\%$ entre las generaciones 750 y 800, y después oscila y
+desciende hasta cerrar cerca del $36\%$. En promedio, la corrida
+mediana de $P_f=0.2$ mantiene $25.8\%$ de individuos factibles y
+$74.2\%$ de infactibles.
+
+En la viga, tanto $P_f=0.2$ como $P_f=0.45$ pueblan la región
+factible desde etapas tempranas y alcanzan promedios de $43.7\%$ y
+$42.6\%$ de individuos factibles en la corrida mediana,
+respectivamente, con picos cercanos al $100\%$ en el tramo final.
+Sin embargo, el porcentaje fluctúa fuertemente entre generaciones,
+con caídas y recuperaciones de decenas de puntos, lo que muestra que
+la población entra y sale de la región válida siguiendo el
+movimiento de $F$. Con $P_f=0.8$ el porcentaje cae a cero alrededor
+de la generación 260 y ya no se recupera, con un promedio de apenas
+$1.4\%$ de factibles.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{figuras/factibilidad_Resorte.png}
+\caption{Porcentaje de individuos factibles por generación en la corrida mediana del resorte. Solo $P_f=0.2$ logra poblar la región factible, y lo hace después de la generación 450.}
+\label{fig:fact-resorte}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{figuras/factibilidad_Viga.png}
+\caption{Porcentaje de individuos factibles por generación en la corrida mediana de la viga soldada. Con $P_f=0.2$ y $P_f=0.45$ la población puebla la región válida con fuertes fluctuaciones; con $P_f=0.8$ la abandona por completo.}
+\label{fig:fact-viga}
+\end{figure*}
+
+\section{Discusión de resultados}
+
+\subsection{Comportamiento de las gráficas de convergencia}
+
+En ambos problemas el comportamiento depende de $P_f$ de la misma
+manera cualitativa. Con $P_f=0.8$, el $80\%$ de las comparaciones del
+ordenamiento se deciden por la función objetivo, de modo que las
+soluciones baratas e ilegales ganan casi siempre el puesto de fuente
+de alimento. La curva de convergencia desciende rápido y se ubica
+por debajo de las demás, pero los marcadores muestran que ese
+descenso ocurre fuera de la región factible. Es una convergencia
+aparente: el algoritmo optimiza muy bien un problema distinto del
+que se le pidió, el problema sin restricciones.
+
+Con $P_f=0.45$ el comportamiento es intermedio y depende del
+problema. En la viga, la población sí puebla la región factible y la
+curva desciende hasta valores razonables, aunque en 13 de 30
+corridas la $F$ final fue no factible. En el resorte, en cambio,
+$P_f=0.45$ se comporta casi como $P_f=0.8$: solo 3 de 30 corridas
+terminaron factibles y la población mediana nunca pobló la región
+válida. El mismo valor de $P_f$ que en un problema es un equilibrio
+aceptable, en el otro es insuficiente, porque la región factible del
+resorte es mucho más estrecha y exige mayor presión para ser
+localizada y retenida.
+
+Con $P_f=0.2$, el $80\%$ de las comparaciones se deciden por la
+violación $\phi(x)$, y la búsqueda se orienta primero a encontrar y
+conservar factibilidad y después a reducir el costo dentro de la
+región válida. Sus curvas son las más altas de las tres en el
+resorte y no las más bajas en la viga, pero son las únicas que
+terminan factibles de manera consistente. Los picos hacia arriba en
+la primera mitad de la evolución reflejan que $F$ puede ser
+reemplazada por soluciones de mayor costo cuando el ordenamiento
+prioriza reducir la violación; una vez que $c_1$ decae y la cadena
+se contrae, las curvas se estabilizan.
+
+\subsection{¿A qué valor de $P_f$ le fue mejor?}
+
+En ambos problemas el mejor valor fue $P_f=0.2$, juzgando primero por
+la capacidad de terminar en una solución factible y después por el
+costo promedio. En la viga soldada, $P_f=0.2$ logró 30 de 30
+corridas factibles con promedio $1.8917$, frente a 17 de 30 con
+$P_f=0.45$ y 0 de 30 con $P_f=0.8$. En el resorte, $P_f=0.2$ logró
+19 de 30 corridas factibles con promedio $0.013453$, frente a 3 de
+30 y 0 de 30, respectivamente.
+
+Este resultado contrasta con el valor $P_f\approx0.45$ reportado
+como buen equilibrio para estrategias evolutivas
+\cite{runarsson2000}. La explicación está en la topología de SSA:
+toda la cadena de seguidoras converge hacia una única fuente de
+alimento $F$. En una estrategia evolutiva, si una solución ilegal
+gana una comparación, afecta a una parte de la población; en SSA, si
+una solución ilegal reemplaza a $F$ durante varias generaciones,
+arrastra al enjambre completo fuera de la región factible, y las
+seguidoras, que se mueven promediando posiciones, tardan en volver.
+Por eso SSA-SR necesita una presión hacia la factibilidad mayor, es
+decir un $P_f$ más conservador, para que $F$ se mantenga dentro de
+la región válida el tiempo suficiente para que la cadena la
+consolide.
+
+También debe notarse que ni siquiera $P_f=0.2$ resuelve el resorte
+de manera confiable: 11 de 30 corridas terminaron no factibles. El
+método funciona, pero su probabilidad de éxito en el problema más
+restringido es de apenas $63\%$, lo que señala margen de mejora en
+el diseño algorítmico, como se discute en las limitaciones.
+
+\subsection{Tamaño del espacio factible frente al no factible}
+
+Las curvas de porcentaje de factibilidad permiten describir el
+espacio de soluciones de cada problema. En el resorte, la región
+factible es sustancialmente más estrecha que en la viga. La
+evidencia es triple: con $P_f=0.45$ y $P_f=0.8$ la población mediana
+permanece en $0\%$ de factibles durante las 1000 generaciones; con
+$P_f=0.2$ la factibilidad solo despega después de la generación
+450, cuando $c_1$ ya decayó lo suficiente para que la cadena se
+contraiga sobre una zona válida; y aun así el promedio de la
+corrida mediana es de solo $25.8\%$ de individuos factibles frente a
+$74.2\%$ de infactibles. En otras palabras, durante la mayor parte
+de la evolución la población vive fuera de la región válida y solo
+una minoría de individuos la habita.
+
+En la viga soldada la región factible es más accesible: con
+$P_f=0.2$ y $P_f=0.45$ la población la puebla desde las primeras
+generaciones y promedia $43.7\%$ y $42.6\%$ de individuos factibles
+en la corrida mediana, con picos cercanos al $100\%$. Aun así, la
+mayoría del tiempo sigue habiendo más individuos infactibles que
+factibles, y el porcentaje oscila con fuerza entre generaciones.
+Esto indica que la región válida, aunque alcanzable, no actúa como
+un atractor estable para la cadena: conforme $F$ se mueve cerca de
+la frontera buscando menor costo, parte de la población queda fuera.
+Con $P_f=0.8$ el promedio cae a $1.4\%$ de factibles y la población
+abandona la región válida por completo desde la generación 260
+aproximadamente.
+
+En síntesis, en ninguno de los dos problemas la región factible
+domina el espacio de búsqueda; en el resorte es una fracción
+pequeña y difícil de retener, y en la viga es una fracción mayor
+pero inestable bajo la dinámica de la cadena. Esta es exactamente la
+situación en la que la pena de muerte sería ineficiente, porque
+descartaría casi toda la población inicial, y en la que permitir
+exploración infactible controlada resulta útil, siempre que la
+presión hacia $\phi(x)=0$ sea suficiente.
+
+\subsection{Escala de las restricciones y ausencia de penalización}
+
+En la viga soldada las restricciones operan en unidades físicas de
+esfuerzo ($\tau$, $\sigma$, $P_c$) que disparan $\phi(x)$ hasta
+órdenes de $10^{17}$ en puntos muy ilegales, mientras que en el
+resorte las restricciones están normalizadas cerca de 1. SR manejó
+ambas escalas sin ajustar coeficientes de penalización, porque nunca
+suma $f(x)$ con $\phi(x)$: solo decide, con probabilidad $P_f$, cuál
+de los dos criterios manda en cada comparación por pares. Esta es
+una ventaja práctica frente a las funciones de penalización, donde
+un mismo coeficiente no serviría para ambos problemas.
+
+La ventaja tiene un límite que conviene reconocer. Dentro de
+$\phi(x)$ sí se suman violaciones de distinta escala, de modo que en
+la viga la comparación por $\phi$ está dominada por las
+restricciones de mayor magnitud física y puede ignorar violaciones
+pequeñas pero reales, como la deflexión o la geometría. Una mejora
+natural sería normalizar cada restricción antes de sumarla, por
+ejemplo dividiéndola entre su valor límite, para que todas pesen de
+forma comparable en $\phi(x)$.
+
+\subsection{Limitaciones del diseño actual}
+
+Se identifican cuatro limitaciones principales. Primera, no existe
+un archivo elitista de la mejor solución factible encontrada: si una
+corrida visita una buena solución válida y después $F$ es capturada
+por una solución ilegal, ese diseño se pierde y la corrida puede
+terminar no factible, como ocurrió en 11 de 30 corridas del resorte
+con $P_f=0.2$. Devolver la mejor solución factible visitada, en
+lugar de la $F$ final, mejoraría la tasa de éxito sin cambiar la
+dinámica de búsqueda.
+
+Segunda, el promedio de $f(F)$ mezcla corridas factibles e
+infactibles, por lo que en los casos con muchas corridas ilegales
+resulta engañoso y debe leerse siempre junto con la tasa de
+factibilidad. Un reporte más fino separaría el promedio de las
+corridas factibles y el mejor valor factible encontrado.
+
+Tercera, la actualización sincrónica de las seguidoras y el recorte
+a la caja hacen que muchas salpas se acumulen sobre las fronteras de
+las variables, reduciendo diversidad. Cuarta, el estudio se limita a
+dos problemas y a tres valores de $P_f$; no se exploraron valores
+menores, como $0.1$ o $0.05$, que según la tendencia observada
+podrían funcionar aún mejor en el resorte, ni se comparó contra
+otras técnicas de manejo de restricciones con el mismo presupuesto
+de evaluaciones.
+
+\section{Conclusiones}
+
+Se implementó SSA-SR, la integración del Algoritmo de Enjambre de
+Salpas con Jerarquías Estocásticas, y se evaluó en el diseño de un
+resorte de compresión y de una viga soldada con 180 ejecuciones
+independientes. La integración permite resolver problemas reales de
+ingeniería con restricciones no lineales de distinta escala sin
+calibrar factores de penalización, porque el ordenamiento
+estocástico decide probabilísticamente si cada comparación se rige
+por el costo o por la violación de restricciones.
+
+El hallazgo principal es que el equilibrio entre factibilidad y
+optimización en SSA exige valores conservadores de $P_f$. El valor
+$P_f=0.2$ fue el mejor en ambos problemas, con 30 de 30 corridas
+factibles en la viga y 19 de 30 en el resorte, mientras que
+$P_f=0.45$, razonable en estrategias evolutivas, ya fracasa en el
+problema más restringido, y $P_f=0.8$ fracasa en ambos pese a
+producir los valores de costo más bajos. La causa es estructural:
+SSA depende de un único atractor global $F$, de modo que una
+solución teóricamente más barata pero físicamente imposible puede
+capturar a toda la cadena de salpas si la presión hacia la
+factibilidad no es suficiente.
+
+Permitir un margen moderado de exploración infactible cerca de la
+frontera mejora la búsqueda respecto a descartar soluciones de forma
+rígida, como muestran las poblaciones que pueblan parcialmente la
+región válida y los óptimos cercanos a la frontera activa. Pero ese
+margen debe estar controlado: en estos problemas, la región
+factible es minoritaria frente a la no factible, especialmente en el
+resorte, y solo una presión sostenida hacia $\phi(x)=0$ logra
+consolidar diseños viables en la fase final de explotación.
+
+\section{Trabajo futuro}
+
+Como trabajo futuro se proponen las siguientes mejoras, en orden de
+impacto esperado. Primero, incorporar un archivo de la mejor
+solución factible visitada y devolverla al final, para que ninguna
+corrida que haya encontrado un diseño válido termine reportando uno
+ilegal. Segundo, normalizar las restricciones dentro de $\phi(x)$
+para que violaciones de distinta escala física pesen de forma
+comparable, y estudiar una tolerancia pequeña de factibilidad en
+lugar de exigir $\phi(x)=0$ exacto. Tercero, explorar valores de
+$P_f$ menores que $0.2$ y esquemas adaptativos en los que $P_f$
+disminuya con las iteraciones, explorando al principio y forzando
+factibilidad al final, en sincronía con el decaimiento de $c_1$.
+
+Cuarto, comparar SSA-SR contra las reglas de factibilidad de Deb y
+contra una función de penalización adaptativa usando el mismo
+presupuesto de evaluaciones, y ampliar la evaluación a otros
+problemas de diseño, como el recipiente a presión o el reductor de
+velocidad, además de aplicar pruebas estadísticas de significancia
+entre configuraciones. Quinto, mejorar el desempeño computacional
+vectorizando o compilando el ordenamiento estocástico, que hoy
+domina el tiempo de ejecución, y estudiar variantes de SSA con
+múltiples líderes o reinicios de diversidad para reducir la
+dependencia de un único atractor. Finalmente, la interfaz gráfica
+podría extenderse para mostrar la evolución de la cadena en tiempo
+real y exportar los resultados de una corrida en formato tabular.
+
+\section*{Reproducibilidad}
+
+El código fuente está disponible en
+\url{https://github.com/Joaquin-Marcelino/reto2-ssa-stochastic-ranking},
+con instrucciones de instalación y ejecución. Los experimentos se
+reproducen con \texttt{python experimentos.py}, que corre las 180
+ejecuciones y regenera las gráficas de convergencia y factibilidad;
+la interfaz se inicia con \texttt{python interfaz.py}. Todas las
+corridas usan semillas explícitas, por lo que los resultados de la
+Tabla~\ref{tab:resultados} son reproducibles exactamente.
+
+\begin{thebibliography}{9}
+
+\bibitem{runarsson2000}
+T.~P. Runarsson and X.~Yao, ``Stochastic ranking for constrained
+evolutionary optimization,'' \emph{IEEE Transactions on Evolutionary
+Computation}, vol.~4, no.~3, pp.~284--294, 2000.
+
+\bibitem{mirjalili2017}
+S.~Mirjalili, A.~H. Gandomi, S.~Z. Mirjalili, S.~Saremi, H.~Faris,
+and S.~M. Mirjalili, ``Salp swarm algorithm: A bio-inspired
+optimizer for engineering design problems,'' \emph{Advances in
+Engineering Software}, vol.~114, pp.~163--191, 2017.
+
+\bibitem{coello2002}
+C.~A. Coello Coello, ``Theoretical and numerical constraint-handling
+techniques used with evolutionary algorithms: a survey of the state
+of the art,'' \emph{Computer Methods in Applied Mechanics and
+Engineering}, vol.~191, no.~11--12, pp.~1245--1287, 2002.
+
+\bibitem{mezura2011}
+E.~Mezura-Montes and C.~A. Coello Coello, ``Constraint-handling in
+nature-inspired numerical optimization: Past, present and future,''
+\emph{Swarm and Evolutionary Computation}, vol.~1, no.~4,
+pp.~173--194, 2011.
+
+\bibitem{deb2000}
+K.~Deb, ``An efficient constraint handling method for genetic
+algorithms,'' \emph{Computer Methods in Applied Mechanics and
+Engineering}, vol.~186, no.~2--4, pp.~311--338, 2000.
+
+\end{thebibliography}
+
+\end{document}
